@@ -1,0 +1,15 @@
+{
+  "name": "sakuku-android",
+  "version": "1.0.0",
+  "description": "SakuKu - Aplikasi catatan pemasukan dan pengeluaran harian",
+  "scripts": {
+    "build": "echo 'Static web app ready in www/'"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2"
+  }
+}

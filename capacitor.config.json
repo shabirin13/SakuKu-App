@@ -1,0 +1,8 @@
+{
+  "appId": "id.sakuku.app",
+  "appName": "SakuKu",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
