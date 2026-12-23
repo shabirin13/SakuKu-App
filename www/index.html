@@ -2262,7 +2262,7 @@
     </div>
   </div>
 
-  <!-- Add Favorite Shortcut Sheet -->
+    <!-- Add Favorite Shortcut Sheet -->
   <div id="favBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="favTitle">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -2271,21 +2271,56 @@
         <span class="type-badge" style="background:var(--lav-bg);color:var(--lav-fg);">1-Ketuk</span>
       </div>
       <form id="favForm" style="display:flex;flex-direction:column;gap:10px;">
-        <input id="favLabelInput" class="text-input" type="text" placeholder="Nama (mis: Parkir / Kopi)" maxlength="24" required />
+        <input id="favLabelInput" class="text-input" type="text" placeholder="Nama (mis: Penjualan / Kopi)" maxlength="24" required />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <select id="favTypeSelect" class="text-input">
-            <option value="expense">Pengeluaran</option>
             <option value="income">Pemasukan</option>
+            <option value="expense">Pengeluaran</option>
           </select>
-          <input id="favAmtInput" class="text-input" type="text" inputmode="numeric" placeholder="Nominal (Rp)" required />
+          <select id="favWalletSelect" class="text-input"></select>
         </div>
+        <select id="favCatSelect" class="text-input"></select>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;opacity:0.9;padding:2px 2px;">
+          <input id="favAskAmtCheck" type="checkbox" style="width:16px;height:16px;" />
+          <span>Tanya nominal setiap diketuk (1 klik → ketik angka)</span>
+        </label>
+        <input id="favAmtInput" class="text-input" type="text" inputmode="numeric" placeholder="Nominal tetap (Rp)" required />
         <div class="sheet-actions">
           <button id="btnCancelFav" type="button" class="btn-secondary">Batal</button>
-          <button type="submit" class="btn-primary expense">Simpan</button>
+          <button type="submit" class="btn-primary income">Simpan</button>
         </div>
       </form>
     </div>
   </div>
+
+  <!-- Quick Amount Sheet (1-Klik → Ketik Nominal → Simpan) -->
+  <div id="quickAmtBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quickAmtTitle">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div id="quickAmtTitle" class="sheet-title">Pemasukan Cepat</div>
+        <span id="quickAmtBadge" class="type-badge income">Masuk</span>
+      </div>
+      <form id="quickAmtForm" style="display:flex;flex-direction:column;gap:10px;">
+        <input id="quickAmtInput" class="text-input" type="text" inputmode="numeric" placeholder="Ketik nominal..." autocomplete="off" required style="font-size:1.35rem;font-weight:700;text-align:center;padding:12px;" />
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+          <button type="button" class="btn-secondary" data-qadd="10000" style="padding:7px 4px;font-size:0.8rem;">+10rb</button>
+          <button type="button" class="btn-secondary" data-qadd="20000" style="padding:7px 4px;font-size:0.8rem;">+20rb</button>
+          <button type="button" class="btn-secondary" data-qadd="50000" style="padding:7px 4px;font-size:0.8rem;">+50rb</button>
+          <button type="button" class="btn-secondary" data-qadd="100000" style="padding:7px 4px;font-size:0.8rem;">+100rb</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <select id="quickCatSelect" class="text-input" style="font-size:0.85rem;"></select>
+          <select id="quickWalletSelect" class="text-input" style="font-size:0.85rem;"></select>
+        </div>
+        <div class="sheet-actions">
+          <button id="btnCancelQuickAmt" type="button" class="btn-secondary">Batal</button>
+          <button id="btnSaveQuickAmt" type="submit" class="btn-primary income">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
 
   <!-- Deposit Goal Sheet -->
   <div id="depositBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="depTitle">
@@ -3539,24 +3574,81 @@
       sel.innerHTML = CATEGORIES.expense.map(c => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join('');
     }
 
+        const QUICK_IN_KEY = 'sakuku_quick_in_v1';
+    let activeQuickShortcut = null;
+
+    function getDefaultQuickIn() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(QUICK_IN_KEY) || 'null');
+        if (saved && saved.category && saved.wallet) return saved;
+      } catch (e) {}
+      return { id: '__quick_in__', label: 'Pemasukan Harian', icon: '⚡', type: 'income', category: 'usaha', wallet: 'tunai', askAmount: true };
+    }
+
+    function openQuickAmtModal(fav) {
+      activeQuickShortcut = { ...fav };
+      const isIncome = fav.type === 'income';
+      document.getElementById('quickAmtTitle').textContent = fav.label || (isIncome ? 'Pemasukan Cepat' : 'Pengeluaran Cepat');
+      const badge = document.getElementById('quickAmtBadge');
+      badge.textContent = isIncome ? 'Masuk' : 'Keluar';
+      badge.className = `type-badge ${fav.type}`;
+
+      const saveBtn = document.getElementById('btnSaveQuickAmt');
+      saveBtn.className = `btn-primary ${fav.type}`;
+
+      const catSel = document.getElementById('quickCatSelect');
+      catSel.innerHTML = CATEGORIES[fav.type].map(c => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join('');
+      catSel.value = fav.category || (isIncome ? 'usaha' : 'lainnya_out');
+
+      const wSel = document.getElementById('quickWalletSelect');
+      wSel.innerHTML = WALLETS.map(w => `<option value="${w.id}">${w.icon} ${w.label}</option>`).join('');
+      wSel.value = fav.wallet || 'tunai';
+
+      const inp = document.getElementById('quickAmtInput');
+      inp.value = '';
+      document.getElementById('quickAmtBackdrop').classList.add('open');
+      setTimeout(() => inp.focus(), 120);
+    }
+
+    function closeQuickAmtModal() {
+      activeQuickShortcut = null;
+      document.getElementById('quickAmtBackdrop').classList.remove('open');
+    }
+
     function renderFavorites() {
       const strip = document.getElementById('favStrip');
       const chips = state.favorites.map(f => {
-        const shortAmt = f.amount >= 1000 ? `${Math.round(f.amount / 1000)}rb` : f.amount;
+        const isAsk = !!f.askAmount || !f.amount || f.amount <= 0;
+        const shortAmt = isAsk ? 'Ketik' : (f.amount >= 1000 ? `${Math.round(f.amount / 1000)}rb` : f.amount);
         return `<button type="button" class="fav-chip ${f.type === 'income' ? 'income' : ''}" data-fav-tap="${f.id}">
-          <span>${f.icon || (f.type === 'income' ? '💚' : '⚡')}</span>
+          <span>${f.icon || (f.type === 'income' ? '⚡' : '⚡')}</span>
           <span>${escapeHtml(f.label)}</span>
-          <span class="fav-amt">${state.privacy ? '••' : shortAmt}</span>
+          <span class="fav-amt">${state.privacy && !isAsk ? '••' : shortAmt}</span>
         </button>`;
       }).join('');
-      strip.innerHTML = chips + `<button type="button" class="fav-chip add" id="btnOpenFav">+ Favorit</button>`;
+
+      const quickInChip = `<button type="button" class="fav-chip income" id="btnQuickInChip">
+        <span>⚡</span>
+        <span>Masuk</span>
+        <span class="fav-amt">Ketik</span>
+      </button>`;
+
+      strip.innerHTML = quickInChip + chips + `<button type="button" class="fav-chip add" id="btnOpenFav">+ Favorit</button>`;
+
+      document.getElementById('btnQuickInChip').addEventListener('click', () => {
+        openQuickAmtModal(getDefaultQuickIn());
+      });
 
       strip.querySelectorAll('[data-fav-tap]').forEach(btn => {
         btn.addEventListener('click', () => {
           const fav = state.favorites.find(x => x.id === btn.getAttribute('data-fav-tap'));
           if (!fav) return;
+          if (fav.askAmount || !fav.amount || fav.amount <= 0) {
+            openQuickAmtModal(fav);
+            return;
+          }
           const id = 'favtx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-          const tx = {
+          state.transactions.unshift({
             id,
             type: fav.type,
             amount: fav.amount,
@@ -3565,8 +3657,7 @@
             note: fav.label,
             date: todayISO(),
             createdAt: Date.now()
-          };
-          state.transactions.unshift(tx);
+          });
           state.lastDeleted = null;
           saveState();
           render();
@@ -3575,9 +3666,11 @@
       });
 
       document.getElementById('btnOpenFav').addEventListener('click', () => {
+        if (typeof populateFavOptions === 'function') populateFavOptions();
         document.getElementById('favBackdrop').classList.add('open');
       });
     }
+
 
     function renderBudgets() {
       const container = document.getElementById('budgetList');
@@ -3777,26 +3870,115 @@
     document.getElementById('favBackdrop').addEventListener('click', (e) => {
       if (e.target.id === 'favBackdrop') document.getElementById('favBackdrop').classList.remove('open');
     });
+        function populateFavOptions() {
+      const type = document.getElementById('favTypeSelect').value || 'income';
+      const catSel = document.getElementById('favCatSelect');
+      const wSel = document.getElementById('favWalletSelect');
+      if (catSel) {
+        catSel.innerHTML = CATEGORIES[type].map(c => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join('');
+      }
+      if (wSel) {
+        wSel.innerHTML = WALLETS.map(w => `<option value="${w.id}">${w.icon} ${w.label}</option>`).join('');
+      }
+    }
+
+    document.getElementById('favTypeSelect').addEventListener('change', populateFavOptions);
+    document.getElementById('favAskAmtCheck').addEventListener('change', (e) => {
+      const amtInput = document.getElementById('favAmtInput');
+      amtInput.disabled = e.target.checked;
+      amtInput.required = !e.target.checked;
+      if (e.target.checked) amtInput.value = '';
+    });
+
     document.getElementById('favForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const label = document.getElementById('favLabelInput').value.trim();
       const type = document.getElementById('favTypeSelect').value;
-      const amount = parseAmount(document.getElementById('favAmtInput').value);
-      if (!label || amount <= 0) return;
+      const category = document.getElementById('favCatSelect').value || (type === 'income' ? 'dompet' : 'lainnya_out');
+      const wallet = document.getElementById('favWalletSelect').value || 'tunai';
+      const askAmount = document.getElementById('favAskAmtCheck').checked;
+      const amount = askAmount ? 0 : parseAmount(document.getElementById('favAmtInput').value);
+      if (!label || (!askAmount && amount <= 0)) return;
       state.favorites.push({
         id: 'fav_' + Date.now(),
         label,
-        icon: type === 'income' ? '💚' : '⚡',
+        icon: type === 'income' ? '⚡' : '⚡',
         type,
         amount,
-        category: type === 'income' ? 'dompet' : 'lainnya_out'
+        askAmount,
+        category,
+        wallet
       });
       saveFavs();
       document.getElementById('favLabelInput').value = '';
       document.getElementById('favAmtInput').value = '';
+      document.getElementById('favAskAmtCheck').checked = false;
+      document.getElementById('favAmtInput').disabled = false;
+      document.getElementById('favAmtInput').required = true;
       document.getElementById('favBackdrop').classList.remove('open');
       renderFavorites();
       showToast('Shortcut favorit ditambahkan');
+    });
+
+    // Event listener Mini Sheet Input Cepat
+    document.getElementById('btnCancelQuickAmt').addEventListener('click', closeQuickAmtModal);
+    document.getElementById('quickAmtBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'quickAmtBackdrop') closeQuickAmtModal();
+    });
+    document.getElementById('quickAmtInput').addEventListener('input', (e) => {
+      const num = parseAmount(e.target.value);
+      e.target.value = num > 0 ? formatInputDigits(num) : '';
+    });
+    document.querySelectorAll('[data-qadd]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById('quickAmtInput');
+        const add = parseInt(btn.getAttribute('data-qadd'), 10) || 0;
+        const next = parseAmount(inp.value) + add;
+        inp.value = formatInputDigits(next);
+        inp.focus();
+      });
+    });
+    document.getElementById('quickAmtForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!activeQuickShortcut) return;
+      const amount = parseAmount(document.getElementById('quickAmtInput').value);
+      if (amount <= 0) {
+        document.getElementById('quickAmtInput').focus();
+        showToast('Masukkan nominal lebih dari 0');
+        return;
+      }
+      const category = document.getElementById('quickCatSelect').value;
+      const wallet = document.getElementById('quickWalletSelect').value;
+      const fav = activeQuickShortcut;
+
+      if (fav.id === '__quick_in__') {
+        try {
+          localStorage.setItem(QUICK_IN_KEY, JSON.stringify({ ...fav, category, wallet }));
+        } catch (err) {}
+      } else {
+        const idx = state.favorites.findIndex(x => x.id === fav.id);
+        if (idx !== -1) {
+          state.favorites[idx].category = category;
+          state.favorites[idx].wallet = wallet;
+          saveFavs();
+        }
+      }
+
+      state.transactions.unshift({
+        id: 'qtx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: fav.type,
+        amount,
+        category,
+        wallet,
+        note: fav.label,
+        date: todayISO(),
+        createdAt: Date.now()
+      });
+      state.lastDeleted = null;
+      saveState();
+      closeQuickAmtModal();
+      render();
+      showToast(`${fav.label} dicatat (${formatRpRaw(amount)})`, false);
     });
 
     // Export / Import Backup
